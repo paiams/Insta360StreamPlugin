@@ -410,11 +410,13 @@ void NotifyFrameRendered(int streamIndex, bool gpu)
 
 bool IsStreamRenderCopyDisabled(int streamIndex)
 {
+    if (!ValidStream(streamIndex)) return false;
     return decoders[streamIndex].IsRenderCopyDisabled();
 }
 
 void DisableStreamRenderCopy(int streamIndex)
 {
+    if (!ValidStream(streamIndex)) return;
     decoders[streamIndex].DisableRenderCopy();
 }
 

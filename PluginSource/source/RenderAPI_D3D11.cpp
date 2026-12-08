@@ -1,4 +1,4 @@
-﻿#include <new>
+#include <new>
 #include <climits>
 #include "RenderAPI.h"
 #include "PlatformBase.h"

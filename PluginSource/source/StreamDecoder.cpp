@@ -1,6 +1,8 @@
 #include "StreamDecoder.h"
+#include "PluginLog.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <limits>
@@ -38,7 +40,12 @@ bool ConfigureSeparateD3D12Output(AVCodecContext* context)
 {
     // The feature query below mirrors the FFmpeg 8.1 decoder's private configuration.
     if ((avcodec_version() >> 8) != (AV_VERSION_INT(62, 28, 0) >> 8))
+    {
+        static std::atomic<bool> logged{false};
+        if (!logged.exchange(true))
+            LogMessage(INSTA360_LOG_INFO, "D3D12VA zero-copy disabled: FFmpeg avcodec version mismatch (expected 62.28.x).");
         return false;
+    }
 
     AVBufferRef* frameContext = nullptr;
     if (avcodec_get_hw_frames_parameters(context, context->hw_device_ctx, AV_PIX_FMT_D3D12, &frameContext) < 0)

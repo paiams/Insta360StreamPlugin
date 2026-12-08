@@ -6,7 +6,7 @@ Stream dual-fisheye video from an Insta360 camera into Unity on Windows. The sam
 
 Native workers decode H.264/H.265 and enqueue frames in bounded per-stream queues. At frame end, a Unity render-thread callback uploads frames on Direct3D 11 or 12. The C# component registers textures and replaces them when the decoded dimensions change.
 
-On Windows Direct3D 12, Enable Zero Copy prioritizes D3D12VA in Auto mode for 8-bit NV12 output. D3D12VA direct copy requires separate decode reference textures. With CUDA interop enabled at build time, CUDA/NVDEC on the same adapter can also copy NV12 planes into Unity textures without CPU staging. Unsupported configurations use CPU-staged uploads. A permanent GPU copy failure switches the affected stream to CPU staging until restart.
+On Windows Direct3D 12, Enable Zero Copy prioritizes D3D12VA in Auto mode for 8-bit NV12 output. If separate D3D12 output is unsupported, Auto tries CUDA next. When separate output is not requested, the order is CUDA → D3D12VA → D3D11VA → software. D3D12VA direct copy requires separate decode reference textures. With CUDA interop enabled at build time, CUDA/NVDEC on the same adapter can also copy NV12 planes into Unity textures without CPU staging. Unsupported configurations use CPU-staged uploads. A permanent GPU copy failure switches the affected stream to CPU staging until restart.
 
 ## Build and run
 

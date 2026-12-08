@@ -1,4 +1,4 @@
-﻿// Example low level rendering Unity plugin
+// Example low level rendering Unity plugin
 #include "RenderingPluginInterface.h"
 
 #include "PlatformBase.h"

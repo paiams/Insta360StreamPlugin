@@ -16,7 +16,7 @@ public class insta360 : MonoBehaviour
     public GameObject sphere;
     public Material skyboxMaterial;
     [SerializeField] private HwBackend preferredBackend = HwBackend.Auto;
-    [SerializeField] private int videoResolution = 10;
+    [SerializeField] private int videoResolution = 10; // Numeric value of ins_camera::VideoResolution in the Camera SDK.
     [SerializeField, Range(1, 2047)] private int videoBitrateMbps = 80;
     [SerializeField] private bool enableVideoSave = false;
 
@@ -167,6 +167,7 @@ public class insta360 : MonoBehaviour
     }
 
     private void OnApplicationQuit() => CleanupOnExit();
+    private void OnDisable() => CleanupOnExit();
     private void OnDestroy() => CleanupOnExit();
 
     private void CleanupOnExit()

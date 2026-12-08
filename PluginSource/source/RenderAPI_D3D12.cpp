@@ -1,4 +1,4 @@
-﻿#include "RenderAPI.h"
+#include "RenderAPI.h"
 #include "PlatformBase.h"
 #include "RenderingPluginInterface.h"
 
@@ -1424,7 +1424,7 @@ DXGI_FORMAT RenderAPI_D3D12::typeless_fmt_to_typed(DXGI_FORMAT format)
 bool RenderAPI_D3D12::retire_upload_locked(StreamUploadSlot& slot)
 {
     // GetCompletedValue returns UINT64_MAX after device removal.
-    if (slot.fenceValue && m_uploadFence->GetCompletedValue() < slot.fenceValue) return false;
+    if (slot.fenceValue && (!m_uploadFence || m_uploadFence->GetCompletedValue() < slot.fenceValue)) return false;
     slot.fenceValue = 0;
     slot.inFlightFrameOwner.reset();
     for (auto& target : slot.inFlightTargets) target.Reset();
