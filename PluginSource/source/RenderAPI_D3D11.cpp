@@ -1,3 +1,5 @@
+#include <new>
+#include <climits>
 #include "RenderAPI.h"
 #include "PlatformBase.h"
 
@@ -22,7 +24,9 @@ public:
 
 	virtual void DrawSimpleTriangles(const float worldMatrix[16], int triangleCount, const void* verticesFloat3Byte4);
 
-	virtual void* BeginModifyTexture(void* textureHandle, int textureWidth, int textureHeight, int* outRowPitch);
+	bool UploadNV12TextureForStream(int index, void* yHandle, void* uvHandle, int width, int height, const uint8_t* yData, int yStride, const uint8_t* uvData, int uvStride) override;
+    virtual void* BeginModifyTexture(void* textureHandle, int textureWidth, int textureHeight, int* outRowPitch);
+	void AbortModifyTextureForStream(int, void*, void* dataPtr) override { delete[] static_cast<unsigned char*>(dataPtr); }
 	virtual void EndModifyTexture(void* textureHandle, int textureWidth, int textureHeight, int rowPitch, void* dataPtr);
 
 	virtual void* BeginModifyVertexBuffer(void* bufferHandle, size_t* outBufferSize);
@@ -243,11 +247,42 @@ void RenderAPI_D3D11::DrawSimpleTriangles(const float worldMatrix[16], int trian
 }
 
 
+bool RenderAPI_D3D11::UploadNV12TextureForStream(int index, void* yHandle, void* uvHandle, int width, int height, const uint8_t* yData, int yStride, const uint8_t* uvData, int uvStride)
+{
+    if (index < 0 || index >= 2 || !yHandle || !uvHandle || !yData || !uvData || width <= 0 || height <= 0)
+        return false;
+    const int uvW = width / 2 + width % 2;
+    const int uvH = height / 2 + height % 2;
+    if (yStride < width || uvStride / 2 < uvW) return false;
+
+    if (!m_Device) return false;
+    auto* yTex = static_cast<ID3D11Texture2D*>(yHandle);
+    auto* uvTex = static_cast<ID3D11Texture2D*>(uvHandle);
+    D3D11_TEXTURE2D_DESC y{}, uv{};
+    yTex->GetDesc(&y);
+    uvTex->GetDesc(&uv);
+    if (y.Width != UINT(width) || y.Height != UINT(height) || y.SampleDesc.Count != 1 ||
+        (y.Format != DXGI_FORMAT_R8_UNORM && y.Format != DXGI_FORMAT_R8_TYPELESS) ||
+        uv.Width != UINT(uvW) || uv.Height != UINT(uvH) || uv.SampleDesc.Count != 1 ||
+        (uv.Format != DXGI_FORMAT_R8G8_UNORM && uv.Format != DXGI_FORMAT_R8G8_TYPELESS)) return false;
+    ID3D11DeviceContext* ctx = nullptr;
+    m_Device->GetImmediateContext(&ctx);
+    if (!ctx) return false;
+    ctx->UpdateSubresource(yTex, 0, nullptr, yData, yStride, 0);
+    ctx->UpdateSubresource(uvTex, 0, nullptr, uvData, uvStride, 0);
+    ctx->Release();
+    return true;
+}
+
 void* RenderAPI_D3D11::BeginModifyTexture(void* textureHandle, int textureWidth, int textureHeight, int* outRowPitch)
 {
-	const int rowPitch = textureWidth * 4;
+	if (!textureHandle || !outRowPitch || textureWidth <= 0 || textureHeight <= 0 || textureWidth > INT_MAX / 4) return nullptr;
+    D3D11_TEXTURE2D_DESC desc{};
+    static_cast<ID3D11Texture2D*>(textureHandle)->GetDesc(&desc);
+    if (desc.Width != UINT(textureWidth) || desc.Height != UINT(textureHeight)) return nullptr;
+    const int rowPitch = textureWidth * 4;
 	// Just allocate a system memory buffer here for simplicity
-	unsigned char* data = new unsigned char[rowPitch * textureHeight];
+	unsigned char* data = new (std::nothrow) unsigned char[size_t(rowPitch) * textureHeight];
 	*outRowPitch = rowPitch;
 	return data;
 }
@@ -256,7 +291,7 @@ void* RenderAPI_D3D11::BeginModifyTexture(void* textureHandle, int textureWidth,
 void RenderAPI_D3D11::EndModifyTexture(void* textureHandle, int textureWidth, int textureHeight, int rowPitch, void* dataPtr)
 {
 	ID3D11Texture2D* d3dtex = (ID3D11Texture2D*)textureHandle;
-	assert(d3dtex);
+	if (!d3dtex || !dataPtr || !m_Device) { delete[] static_cast<unsigned char*>(dataPtr); return; }
 
 	ID3D11DeviceContext* ctx = NULL;
 	m_Device->GetImmediateContext(&ctx);
